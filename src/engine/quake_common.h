@@ -2008,15 +2008,15 @@ extern Sys_IsLANAddress_ptr Sys_IsLANAddress;
 extern idSteamServer_DownloadItem_ptr idSteamServer_DownloadItem;
 extern SV_LinkEntity_ptr SV_LinkEntity;     // NULL if the pattern did not match
 extern SV_UnlinkEntity_ptr SV_UnlinkEntity; // NULL if the pattern did not match
-extern ZMQ_RconBroadcast_ptr ZMQ_RconBroadcast;   // NULL if the pattern did not match
-extern zsock_set_sndtimeo_ptr zsock_set_sndtimeo; // NULL if the pattern did not match
-extern void **zmq_rcon_sock;                     // the engine's zsock_t* slot; NULL if unresolved
-extern ZMQ_RconReceive_ptr ZMQ_RconReceive; // NULL if the receive drain set is incomplete
-extern zsock_rcvmore_ptr zsock_rcvmore;     // NULL if the receive drain set is incomplete
-extern zsock_resolve_ptr zsock_resolve;     // NULL if the receive drain set is incomplete
-extern zmq_msg_init_ptr zmq_msg_init;       // NULL if the receive drain set is incomplete
-extern zmq_recvmsg_ptr zmq_recvmsg;         // NULL if the receive drain set is incomplete
-extern zmq_msg_close_ptr zmq_msg_close;     // NULL if the receive drain set is incomplete
+extern ZMQ_RconBroadcast_ptr ZMQ_RconBroadcast;
+extern zsock_set_sndtimeo_ptr zsock_set_sndtimeo;
+extern void **zmq_rcon_sock;
+extern ZMQ_RconReceive_ptr ZMQ_RconReceive;
+extern zsock_rcvmore_ptr zsock_rcvmore;
+extern zsock_resolve_ptr zsock_resolve;
+extern zmq_msg_init_ptr zmq_msg_init;
+extern zmq_recvmsg_ptr zmq_recvmsg;
+extern zmq_msg_close_ptr zmq_msg_close;
 
 // VM functions.
 extern G_RunFrame_ptr G_RunFrame;

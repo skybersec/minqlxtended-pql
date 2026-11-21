@@ -763,22 +763,16 @@ def handle_player_damage(target_id, attacker_id, damage, dflags, mod, applied):
     :class:`minqlxtended.DamageDispatcher` only while the event has hooks, since this runs
     on every point of damage dealt on the server.
 
-    Raises ``damage`` and then ``damage_applied``, each only while it has hooks. The two
-    share the engine slot, which stays armed while either has hooks. Each dispatch runs on
-    its own, so an exception or a stop in one does not suppress the other.
-
     :param target_id: The client that was damaged.
     :type target_id: int
     :param attacker_id: The client responsible, or -1 when nobody was.
     :type attacker_id: int
-    :param damage: Nominal damage, before armour, powerup and handicap scaling.
+    :param damage: How much damage was applied.
     :type damage: int
     :param dflags: Raw damage bitfield; see :class:`minqlxtended.DamageFlag`.
     :type dflags: int
     :param mod: Raw means of death; see :meth:`minqlxtended.MeansOfDeath.from_index`.
     :type mod: int
-    :param applied: The health plus armour that the hit removed, clamped to ``[0, damage]``.
-    :type applied: int
 
     """
     try:

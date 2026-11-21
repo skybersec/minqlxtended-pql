@@ -94,7 +94,6 @@ zsock_resolve_ptr zsock_resolve;
 zmq_msg_init_ptr zmq_msg_init;
 zmq_recvmsg_ptr zmq_recvmsg;
 zmq_msg_close_ptr zmq_msg_close;
-// Used only to derive the four primitives above; not hooked, so its bytes stay put.
 static zstr_recv_ptr zstr_recv;
 
 // VM functions
@@ -177,8 +176,6 @@ void DebugError(const char* fmt, const char* file, int line, const char* func, .
     } else                                             \
         DebugPrint(#x ": %p\n", x)
 
-// Reads the target of a `call rel32` (opcode 0xE8) at call_site, checked against the image. The
-// RCON receive drain derives its primitives from the calls inside zstr_recv this way.
 static void* ResolveCallTarget(pint call_site) {
     if (!call_site || *(uint8_t*)call_site != 0xE8) {
         return NULL;
@@ -245,11 +242,6 @@ static void SearchFunctions(void) {
         DebugPrint("SV_UnlinkEntity: %p\n", SV_UnlinkEntity);
     }
 
-    /*
-     * Tolerated misses: the zmq RCON send timeout needs all three, and the server runs without
-     * it. The socket slot is read from the broadcast's code here, before HookStatic() overwrites
-     * that code.
-     */
     ZMQ_RconBroadcast  = (ZMQ_RconBroadcast_ptr)PatternSearchModule(&module, PTRN_ZMQ_RCONBROADCAST, MASK_ZMQ_RCONBROADCAST);
     zsock_set_sndtimeo = (zsock_set_sndtimeo_ptr)PatternSearchModule(&module, PTRN_ZSOCK_SET_SNDTIMEO, MASK_ZSOCK_SET_SNDTIMEO);
     zmq_rcon_sock      = NULL;
@@ -270,10 +262,6 @@ static void SearchFunctions(void) {
         DebugPrint("zmq_rcon_sock: %p\n", zmq_rcon_sock);
     }
 
-    /*
-     * Tolerated misses: the RCON receive drain needs the whole set, and the server runs without
-     * it. zstr_recv is matched only to derive the four primitives it calls; it is not hooked.
-     */
     ZMQ_RconReceive = (ZMQ_RconReceive_ptr)PatternSearchModule(&module, PTRN_ZMQ_RCONRECEIVE, MASK_ZMQ_RCONRECEIVE);
     zstr_recv       = (zstr_recv_ptr)PatternSearchModule(&module, PTRN_ZSTR_RECV, MASK_ZSTR_RECV);
     zsock_rcvmore   = (zsock_rcvmore_ptr)PatternSearchModule(&module, PTRN_ZSOCK_RCVMORE, MASK_ZSOCK_RCVMORE);
@@ -298,10 +286,6 @@ static void SearchFunctions(void) {
         zmq_recvmsg     = NULL;
         zmq_msg_close   = NULL;
     } else {
-        // The drain reads *zmq_rcon_sock, the slot 0007 derives from the broadcast. The receive's
-        // own prologue is `cmp qword [rip+disp32], 0` (8 bytes); its disp32 must name that same
-        // slot, or the drain would act on a different socket. recv+8 is the rip base; recv+3 holds
-        // the disp32. Verify it and stay stock on a mismatch.
         pint recv = (pint)ZMQ_RconReceive;
         void** recv_slot = (void**)(recv + 8 + *(int32_t*)(recv + 3));
         if (recv_slot != zmq_rcon_sock) {

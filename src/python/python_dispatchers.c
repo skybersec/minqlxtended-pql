@@ -1142,7 +1142,6 @@ void ObjectiveDispatcher(int client_id, int kind, int count) {
  * Damage. Python arms and disarms the slot as the event gains and loses hooks. My_G_Damage
  * tests it too.
  */
-// applied: the health plus armour that the hit removed, measured in My_G_Damage.
 void DamageDispatcher(int target_id, int attacker_id, int damage, int dflags, int mod,
                       int applied) {
     if (!damage_handler) {

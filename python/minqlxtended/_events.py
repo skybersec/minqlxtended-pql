@@ -212,8 +212,6 @@ class EventDispatcher:
         if self.gated_handler is None:
             return
 
-        # Several events can share one engine slot. The slot stays armed while any of them
-        # has a hook, and every event on the slot holds the same armed state.
         siblings = [dispatcher for dispatcher in EVENT_DISPATCHERS.values()
                     if dispatcher.gated_handler == self.gated_handler and dispatcher is not self]
         wanted = wanted or any(dispatcher._handler_chain for dispatcher in siblings)
@@ -885,19 +883,6 @@ class DamageDispatcher(EventDispatcher):
         return super().dispatch(target, attacker, damage, dflags, mod)
 
 class DamageAppliedDispatcher(EventDispatcher):
-    """Event that goes off every time a player takes damage, with the health plus armour
-    that the hit removed.
-
-    The first five arguments are the same as those of ``damage``. ``applied`` is the health
-    plus armour that the hit removed, measured either side of the engine call and clamped to
-    ``[0, damage]``. ``damage`` is the nominal value before armour, powerup and handicap
-    scaling, so the two differ on most armoured hits.
-
-    Raised after ``damage`` for the same hit, and after the damage has been applied. Can't
-    be cancelled. Gated like ``damage``, on the same engine slot: the slot stays armed while
-    either event has a hook.
-
-    """
     name = "damage_applied"
     gated_handler = "damage"
     gated_dispatch_fn = "handle_player_damage"

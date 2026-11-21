@@ -21,10 +21,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #define PYTHON_FILENAME L"python3"
 
-// CORE_MODULE is appended to sys.path as written, so a bare file name
-// resolves against the server's working directory. Define it at build time
-// to use an absolute path, for example:
-//   make EXTRA_CFLAGS='-DCORE_MODULE=\"/path/to/minqlxtended.zip\"'
 #ifndef CORE_MODULE
 #if DEBUG
 #define CORE_MODULE "minqlxtended_debug.zip"
@@ -211,7 +207,6 @@ int UserinfoDispatcher(int client_id, const char* infostring, char* out, size_t 
 /* Damage, after G_Damage has run, so the victim's health already reflects the hit. It cannot
  * be cancelled. attacker_id is -1 when no client was responsible; dflags is a DAMAGE_*
  * bitfield and mod a raw meansOfDeath_t. */
-// applied: the health plus armour that the hit removed, clamped to [0, damage].
 void DamageDispatcher(int target_id, int attacker_id, int damage, int dflags, int mod,
                       int applied);
 
