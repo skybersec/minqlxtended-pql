@@ -36,6 +36,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "common.h"
 #include "engine/patterns.h"
 #include "engine/quake_common.h"
+#include "hook/patches.h"
 #include "features/demos.h"
 #include "features/reliable.h"
 #include "features/scoreboard.h"
@@ -184,6 +185,20 @@ static void* ResolveCallTarget(pint call_site) {
     return InImage(target) ? (void*)target : NULL;
 }
 
+char* zauth_plain_allowed;
+char* zauth_plain_denied;
+
+static char* SearchString(module_info_t* module, const char* text) {
+    char mask[64];
+    size_t length = strlen(text) + 1;
+    if (length >= sizeof(mask)) {
+        return NULL;
+    }
+    memset(mask, 'X', length);
+    mask[length] = '\0';
+    return (char*)PatternSearchModule(module, text, mask);
+}
+
 static void SearchFunctions(void) {
     int failed = 0;
     module_info_t module;
@@ -302,6 +317,9 @@ static void SearchFunctions(void) {
             DebugPrint("zsock_resolve: %p\n", zsock_resolve);
         }
     }
+
+    zauth_plain_allowed = SearchString(&module, STR_ZAUTH_PLAIN_ALLOWED);
+    zauth_plain_denied  = SearchString(&module, STR_ZAUTH_PLAIN_DENIED);
 
     // Cmd_Argc is too small to search for, so this follows a reference to it. It gets the same
     // InImage() check the globals below do.

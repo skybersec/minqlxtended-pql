@@ -27,6 +27,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "protect.h"
 #include "engine/quake_common.h"
 
+_Static_assert(sizeof(STR_ZAUTH_PLAIN_ALLOWED_FIX) < sizeof(STR_ZAUTH_PLAIN_ALLOWED) &&
+                   sizeof(STR_ZAUTH_PLAIN_DENIED_FIX) < sizeof(STR_ZAUTH_PLAIN_DENIED),
+               "each zauth log replacement must be shorter than what it replaces");
+
 _Static_assert(sizeof(PTRN_VOTE_CLIENTKICK_FIX) == sizeof(MASK_VOTE_CLIENTKICK_FIX) &&
                    sizeof(PRE_VOTE_CLIENTKICK_FIX) == sizeof(MASK_VOTE_CLIENTKICK_FIX),
                "callvote-clientkick pattern, mask and pre-image must be the same length");
@@ -98,6 +102,38 @@ static void fix_log_format(const char* what, const char* original, const char* r
     }
 
     DebugPrint("Patched the %s log format.\n", what);
+}
+
+static void cut_zauth_format(const char* what, char* at, const char* original, const char* replacement) {
+    if (!at) {
+        DebugPrint("WARNING: Unable to find the %s log format. Skipping...\n", what);
+        return;
+    }
+
+    size_t length     = strlen(original) + 1;
+    size_t fix_length = strlen(replacement) + 1;
+
+    page_protection_t saved;
+    int res = MakeWritable((pint)at, length, &saved);
+    if (res) {
+        DebugPrint("ERROR: mprotect() returned %d. Skipping the %s patch...\n", res, what);
+        return;
+    }
+
+    memcpy(at, replacement, fix_length);
+    memset(at + fix_length, 0, length - fix_length);
+
+    res = RestoreProtection(&saved);
+    if (res) {
+        DebugPrint("WARNING: could not restore protection after the %s patch: %d\n", what, res);
+    }
+
+    DebugPrint("Patched the %s log format.\n", what);
+}
+
+void zauth_log_fix(void) {
+    cut_zauth_format("zauth PLAIN allowed", zauth_plain_allowed, STR_ZAUTH_PLAIN_ALLOWED, STR_ZAUTH_PLAIN_ALLOWED_FIX);
+    cut_zauth_format("zauth PLAIN denied", zauth_plain_denied, STR_ZAUTH_PLAIN_DENIED, STR_ZAUTH_PLAIN_DENIED_FIX);
 }
 
 static void bad_userinfo_log_fix(void) {

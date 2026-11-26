@@ -911,6 +911,8 @@ void HookStatic(void) {
         }
     }
 
+    zauth_log_fix();
+
     // ==============================
     //    ONLY NEEDED FOR PYTHON
     // ==============================

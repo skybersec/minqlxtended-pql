@@ -1,5 +1,5 @@
 <!-- modification-notice:start -->
-Modified version of minqlxtended (https://github.com/tjone270/minqlxtended), tag v1.1.0, modified by PlayQuake on 2026-11-20. Licence: GPL-3.0-or-later (LICENSE).
+Modified version of minqlxtended (https://github.com/tjone270/minqlxtended), tag v1.1.0, modified by PlayQuake on 2026-11-26. Licence: GPL-3.0-or-later (LICENSE).
 <!-- modification-notice:end -->
 
 minqlxtended

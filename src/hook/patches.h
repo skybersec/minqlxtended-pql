@@ -29,6 +29,16 @@ void patch_vm(void);
 #define STR_BAD_USERINFO_KEEP "Found client %i with deformed userinfo, but cowardly refusing to kick: %s\n"
 #define STR_BAD_USERINFO_KEEP_FIX "Found client with deformed userinfo, but cowardly refusing to kick: %s\n"
 
+#define STR_ZAUTH_PLAIN_ALLOWED "zauth: - allowed (PLAIN) username=%s password=%s"
+#define STR_ZAUTH_PLAIN_ALLOWED_FIX "zauth: - allowed (PLAIN) username=%s"
+#define STR_ZAUTH_PLAIN_DENIED "zauth: - denied (PLAIN) username=%s password=%s"
+#define STR_ZAUTH_PLAIN_DENIED_FIX "zauth: - denied (PLAIN) username=%s"
+
+extern char* zauth_plain_allowed;
+extern char* zauth_plain_denied;
+
+void zauth_log_fix(void);
+
 // Cmd_CallVote_f becomes the trampoline once hooked.
 #define ADDR_VOTE_CLIENTKICK_FIX (Cmd_CallVote_f_addr + 0x11C8)
 #define PTRN_VOTE_CLIENTKICK_FIX "\x39\xFE\x0F\x8D\x90\x00\x00\x00\x48\x69\xD6\xF8\x0B\x00\x00\x48\x01\xD0\x90\x90\x90\x0\x0\x0\x0\x0\x0\x0\x0f\x85\x76\x00\x00\x00\x90\x90\x90\x90"
