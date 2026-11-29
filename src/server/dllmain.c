@@ -188,6 +188,14 @@ static void* ResolveCallTarget(pint call_site) {
 char* zauth_plain_allowed;
 char* zauth_plain_denied;
 
+char* print_zmq_rcon_command;
+char* print_cvar_value;
+char* print_cvar_range;
+char* print_cvar_options;
+char* print_cvar_latched;
+char* print_cvarlist_row;
+char* print_cvar_restart;
+
 static char* SearchString(module_info_t* module, const char* text) {
     char mask[64];
     size_t length = strlen(text) + 1;
@@ -198,6 +206,12 @@ static char* SearchString(module_info_t* module, const char* text) {
     mask[length] = '\0';
     return (char*)PatternSearchModule(module, text, mask);
 }
+
+_Static_assert(sizeof(STR_PRINT_ZMQ_RCON_COMMAND) < 64 && sizeof(STR_PRINT_CVAR_VALUE) < 64 &&
+                   sizeof(STR_PRINT_CVAR_RANGE) < 64 && sizeof(STR_PRINT_CVAR_OPTIONS) < 64 &&
+                   sizeof(STR_PRINT_CVAR_LATCHED) < 64 && sizeof(STR_PRINT_CVARLIST_ROW) < 64 &&
+                   sizeof(STR_PRINT_CVAR_RESTART) < 64,
+               "SearchString finds a text shorter than 64 bytes only");
 
 static void SearchFunctions(void) {
     int failed = 0;
@@ -320,6 +334,14 @@ static void SearchFunctions(void) {
 
     zauth_plain_allowed = SearchString(&module, STR_ZAUTH_PLAIN_ALLOWED);
     zauth_plain_denied  = SearchString(&module, STR_ZAUTH_PLAIN_DENIED);
+
+    print_zmq_rcon_command = SearchString(&module, STR_PRINT_ZMQ_RCON_COMMAND);
+    print_cvar_value       = SearchString(&module, STR_PRINT_CVAR_VALUE);
+    print_cvar_range       = SearchString(&module, STR_PRINT_CVAR_RANGE);
+    print_cvar_options     = SearchString(&module, STR_PRINT_CVAR_OPTIONS);
+    print_cvar_latched     = SearchString(&module, STR_PRINT_CVAR_LATCHED);
+    print_cvarlist_row     = SearchString(&module, STR_PRINT_CVARLIST_ROW);
+    print_cvar_restart     = SearchString(&module, STR_PRINT_CVAR_RESTART);
 
     // Cmd_Argc is too small to search for, so this follows a reference to it. It gets the same
     // InImage() check the globals below do.

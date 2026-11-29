@@ -28,6 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "common.h"
 #include "features/console_command.h"
@@ -386,12 +387,155 @@ void __cdecl My_SV_SetConfigstring(int index, char* value) {
     }
 }
 
+static const char* const print_logged_verbs[] = {
+    "map",       "devmap",    "g_factory", "map_restart", "abort",        "allready",   "pause",
+    "unpause",   "put",       "mute",      "unmute",      "lock",         "unlock",     "kickbots",
+    "addbot",    "set",       "seta",      "sets",        "setu",         "roundlimit", "timelimit",
+    "fraglimit", "capturelimit", "teamsize", "g_password", "status",      "serverinfo", "say",
+    "kick",      "clientkick", "qlx",      NULL,
+};
+
+static _Thread_local int print_latched_secret;
+
+static int PrintNameHas(const char* name, const char* word) {
+    size_t length = strlen(word);
+    for (const char* at = name; *at; at++) {
+        if (!strncasecmp(at, word, length)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int PrintSecretName(const char* name) {
+    if (!name) {
+        return 0;
+    }
+    return PrintNameHas(name, "password") || PrintNameHas(name, "secret") || PrintNameHas(name, "token") ||
+           PrintNameHas(name, "key");
+}
+
+static const char* PrintValue(int secret, const char* value) {
+    return secret && value && *value ? "[redacted]" : value;
+}
+
+static int PrintVerbChar(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '+' ||
+           c == '.' || c == '-';
+}
+
+static const char* PrintCommand(const char* command, char* out, size_t size) {
+    if (!command || !*command) {
+        return command;
+    }
+    size_t length = 0;
+    while (length <= 32 && PrintVerbChar(command[length])) {
+        length++;
+    }
+    char end = command[length];
+    if (length < 1 || length > 32 || (end != '\0' && end != ' ' && end != '\t')) {
+        return "<command not logged>";
+    }
+    for (int i = 0; print_logged_verbs[i]; i++) {
+        if (strlen(print_logged_verbs[i]) == length && !strncasecmp(command, print_logged_verbs[i], length)) {
+            if (end == '\0') {
+                return command;
+            }
+            snprintf(out, size, "%.*s <arguments not logged>", (int)length, command);
+            return out;
+        }
+    }
+    return "<command not logged>";
+}
+
+static int RedactPrint(char* buf, size_t size, const char* fmt, va_list args) {
+    if (!fmt) {
+        return 0;
+    }
+    if (fmt == print_zmq_rcon_command) {
+        char* from    = va_arg(args, char*);
+        char* command = va_arg(args, char*);
+        char word[64];
+        snprintf(buf, size, STR_PRINT_ZMQ_RCON_COMMAND, from, PrintCommand(command, word, sizeof(word)));
+        return 1;
+    }
+    if (fmt == print_cvar_value) {
+        char* name  = va_arg(args, char*);
+        char* value = va_arg(args, char*);
+        char* reset = va_arg(args, char*);
+        int secret  = PrintSecretName(name);
+
+        print_latched_secret = secret;
+        snprintf(buf, size, STR_PRINT_CVAR_VALUE, name, PrintValue(secret, value), PrintValue(secret, reset));
+        return 1;
+    }
+    if (fmt == print_cvar_range || fmt == print_cvar_options) {
+        char* name  = va_arg(args, char*);
+        char* value = va_arg(args, char*);
+        char* reset = va_arg(args, char*);
+        char* low   = va_arg(args, char*);
+        char* high  = va_arg(args, char*);
+        int secret  = PrintSecretName(name);
+
+        print_latched_secret = secret;
+        snprintf(buf, size, fmt == print_cvar_range ? STR_PRINT_CVAR_RANGE : STR_PRINT_CVAR_OPTIONS, name,
+                 PrintValue(secret, value), PrintValue(secret, reset), PrintValue(secret, low),
+                 PrintValue(secret, high));
+        return 1;
+    }
+    if (fmt == print_cvar_latched) {
+        char* value = va_arg(args, char*);
+        int secret  = print_latched_secret;
+
+        print_latched_secret = 0;
+        snprintf(buf, size, STR_PRINT_CVAR_LATCHED, PrintValue(secret, value));
+        return 1;
+    }
+    if (fmt == print_cvarlist_row || fmt == print_cvar_restart) {
+        char* name  = va_arg(args, char*);
+        char* value = va_arg(args, char*);
+
+        snprintf(buf, size, fmt == print_cvarlist_row ? STR_PRINT_CVARLIST_ROW : STR_PRINT_CVAR_RESTART, name,
+                 PrintValue(PrintSecretName(name), value));
+        return 1;
+    }
+    return 0;
+}
+
+static void ReportPrintRedaction(void) {
+    const struct {
+        const char* what;
+        const char* at;
+    } formats[] = {
+        {"zmq RCON command", print_zmq_rcon_command}, {"cvar value", print_cvar_value},
+        {"cvar range", print_cvar_range},             {"cvar options", print_cvar_options},
+        {"cvar latched", print_cvar_latched},         {"cvarlist", print_cvarlist_row},
+        {"cvar restart", print_cvar_restart},
+    };
+    size_t found = 0;
+    for (size_t i = 0; i < sizeof(formats) / sizeof(formats[0]); i++) {
+        if (formats[i].at) {
+            found++;
+        } else {
+            DebugPrint("WARNING: Unable to find the %s print format. Skipping...\n", formats[i].what);
+        }
+    }
+    if (found == sizeof(formats) / sizeof(formats[0])) {
+        DebugPrint("Secret values are hidden in the RCON command and cvar prints.\n");
+    }
+}
+
 void __cdecl My_Com_Printf(char* fmt, ...) {
     char buf[4096];
     va_list args;
     va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
+    int redacted = RedactPrint(buf, sizeof(buf), fmt, args);
     va_end(args);
+    if (!redacted) {
+        va_start(args, fmt);
+        vsnprintf(buf, sizeof(buf), fmt, args);
+        va_end(args);
+    }
 
     char* res = ConsolePrintDispatcher(buf);
     // NULL means stop the event.
@@ -945,6 +1089,8 @@ void HookStatic(void) {
     if (res) {
         DebugPrint("ERROR: Failed to hook Com_Printf: %d\n", res);
         failed = 1;
+    } else {
+        ReportPrintRedaction();
     }
 
     res = Hook((void*)SV_UpdateUserinfo_f, My_SV_UpdateUserinfo_f, (void*)&SV_UpdateUserinfo_f);
