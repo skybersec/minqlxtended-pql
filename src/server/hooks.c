@@ -397,22 +397,26 @@ static const char* const print_logged_verbs[] = {
 
 static _Thread_local int print_latched_secret;
 
-static int PrintNameHas(const char* name, const char* word) {
-    size_t length = strlen(word);
-    for (const char* at = name; *at; at++) {
-        if (!strncasecmp(at, word, length)) {
+static int PrintSpanHas(const char* text, size_t length, const char* word) {
+    size_t size = strlen(word);
+    for (size_t at = 0; at + size <= length; at++) {
+        if (!strncasecmp(text + at, word, size)) {
             return 1;
         }
     }
     return 0;
 }
 
+static int PrintSecretSpan(const char* text, size_t length) {
+    return PrintSpanHas(text, length, "password") || PrintSpanHas(text, length, "secret") ||
+           PrintSpanHas(text, length, "token") || PrintSpanHas(text, length, "key");
+}
+
 static int PrintSecretName(const char* name) {
     if (!name) {
         return 0;
     }
-    return PrintNameHas(name, "password") || PrintNameHas(name, "secret") || PrintNameHas(name, "token") ||
-           PrintNameHas(name, "key");
+    return PrintSecretSpan(name, strlen(name));
 }
 
 static const char* PrintValue(int secret, const char* value) {
@@ -510,7 +514,9 @@ static void ReportPrintRedaction(void) {
         {"zmq RCON command", print_zmq_rcon_command}, {"cvar value", print_cvar_value},
         {"cvar range", print_cvar_range},             {"cvar options", print_cvar_options},
         {"cvar latched", print_cvar_latched},         {"cvarlist", print_cvarlist_row},
-        {"cvar restart", print_cvar_restart},
+        {"cvar restart", print_cvar_restart},         {"developer cvar set", print_dev_cvar_set},
+        {"developer cvar initial values", print_dev_cvar_initial},
+        {"developer client command", print_dev_client_command},
     };
     size_t found = 0;
     for (size_t i = 0; i < sizeof(formats) / sizeof(formats[0]); i++) {
@@ -542,6 +548,100 @@ void __cdecl My_Com_Printf(char* fmt, ...) {
     if (res) {
         Com_Printf("%s", res);
     }
+}
+
+static size_t PrintAppend(char* out, size_t size, size_t used, const char* text, size_t length) {
+    if (used + 1 >= size) {
+        return used;
+    }
+    if (length > size - 1 - used) {
+        length = size - 1 - used;
+    }
+    memcpy(out + used, text, length);
+    used += length;
+    out[used] = '\0';
+    return used;
+}
+
+static const char* PrintClientCommand(const char* command, char* out, size_t size) {
+    const char* at = command ? strchr(command, '\\') : NULL;
+    if (!at || size < 1) {
+        return command;
+    }
+    const char* stop = command + strlen(command);
+    if (stop > at && stop[-1] == '"' && memchr(command, '"', (size_t)(at - command))) {
+        stop--;
+    }
+    out[0]      = '\0';
+    size_t used = PrintAppend(out, size, 0, command, (size_t)(at - command));
+    int hide    = PrintSecretSpan(command, (size_t)(at - command));
+    while (at < stop && *at == '\\') {
+        const char* segment = at + 1;
+        size_t length       = strcspn(segment, "\\");
+        if (length > (size_t)(stop - segment)) {
+            length = (size_t)(stop - segment);
+        }
+        used = PrintAppend(out, size, used, "\\", 1);
+        if (hide && length > 0) {
+            used = PrintAppend(out, size, used, "[redacted]", strlen("[redacted]"));
+        } else {
+            used = PrintAppend(out, size, used, segment, length);
+        }
+        hide = PrintSecretSpan(segment, length);
+        at   = segment + length;
+    }
+    PrintAppend(out, size, used, at, strlen(at));
+    return out;
+}
+
+static int RedactDebugPrint(char* buf, size_t size, const char* fmt, va_list args) {
+    if (!fmt) {
+        return 0;
+    }
+    if (fmt == print_dev_cvar_set) {
+        char* name  = va_arg(args, char*);
+        char* value = va_arg(args, char*);
+
+        snprintf(buf, size, STR_PRINT_DEV_CVAR_SET, name, PrintValue(PrintSecretName(name), value));
+        return 1;
+    }
+    if (fmt == print_dev_cvar_initial) {
+        char* name   = va_arg(args, char*);
+        char* first  = va_arg(args, char*);
+        char* second = va_arg(args, char*);
+        int secret   = PrintSecretName(name);
+
+        snprintf(buf, size, STR_PRINT_DEV_CVAR_INITIAL, name, PrintValue(secret, first), PrintValue(secret, second));
+        return 1;
+    }
+    if (fmt == print_dev_client_command) {
+        char* name     = va_arg(args, char*);
+        int sequence   = va_arg(args, int);
+        char* command  = va_arg(args, char*);
+        char hidden[4096];
+
+        snprintf(buf, size, STR_PRINT_DEV_CLIENT_COMMAND, name, sequence,
+                 PrintClientCommand(command, hidden, sizeof(hidden)));
+        return 1;
+    }
+    return 0;
+}
+
+void __cdecl My_Com_DPrintf(char* fmt, ...) {
+    if (!com_developer || !*com_developer || !(*com_developer)->integer) {
+        return;
+    }
+    char buf[4096];
+    va_list args;
+    va_start(args, fmt);
+    int redacted = RedactDebugPrint(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    if (!redacted) {
+        va_start(args, fmt);
+        vsnprintf(buf, sizeof(buf), fmt, args);
+        va_end(args);
+    }
+    Com_DPrintf("%s", buf);
 }
 
 #ifndef NOPY
@@ -1083,6 +1183,16 @@ void HookStatic(void) {
     if (res) {
         DebugPrint("ERROR: Failed to hook SV_SetConfigstring: %d\n", res);
         failed = 1;
+    }
+
+    if (Com_DPrintf) {
+        res = Hook((void*)Com_DPrintf, My_Com_DPrintf, (void*)&Com_DPrintf);
+        if (res) {
+            DebugPrint("WARNING: Failed to hook Com_DPrintf: %d\n", res);
+            print_dev_cvar_set       = NULL;
+            print_dev_cvar_initial   = NULL;
+            print_dev_client_command = NULL;
+        }
     }
 
     res = Hook((void*)Com_Printf, My_Com_Printf, (void*)&Com_Printf);

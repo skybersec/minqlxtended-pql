@@ -1907,6 +1907,7 @@ extern cvar_t **cvar_vars;
 
 // Internal QL function pointer types.
 typedef void(__cdecl *Com_Printf_ptr)(char *fmt, ...);
+typedef void(__cdecl *Com_DPrintf_ptr)(char *fmt, ...);
 typedef void(__cdecl *Cmd_AddCommand_ptr)(char *cmd, void *func);
 typedef char *(__cdecl *Cmd_Args_ptr)(void);
 typedef char *(__cdecl *Cmd_Argv_ptr)(int arg);
@@ -1980,6 +1981,8 @@ typedef qboolean(__cdecl *Sys_IsLANAddress_ptr)(netadr_t adr);
 
 // Some of them are initialized by Initialize(), but not all of them necessarily.
 extern Com_Printf_ptr Com_Printf;
+extern Com_DPrintf_ptr Com_DPrintf;
+extern cvar_t **com_developer;
 extern Cmd_AddCommand_ptr Cmd_AddCommand;
 extern Cmd_Args_ptr Cmd_Args;
 extern Cmd_Argv_ptr Cmd_Argv;
@@ -2098,6 +2101,7 @@ void __cdecl My_SV_ClientEnterWorld(client_t *client, usercmd_t *cmd);
 void __cdecl My_SV_SetConfigstring(int index, char *value);
 void __cdecl My_SV_DropClient(client_t *drop, const char *reason);
 void __cdecl My_Com_Printf(char *fmt, ...);
+void __cdecl My_Com_DPrintf(char *fmt, ...);
 cvar_t *__cdecl My_Cvar_Set2(const char *var_name, const char *value, qboolean force);
 void __cdecl My_SV_SpawnServer(char *server, qboolean killBots);
 // VM replacement functions for hooks.

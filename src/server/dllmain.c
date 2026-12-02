@@ -58,6 +58,7 @@ serverStatic_t* svs;
 server_t* sv;
 
 Com_Printf_ptr Com_Printf;
+Com_DPrintf_ptr Com_DPrintf;
 Cmd_AddCommand_ptr Cmd_AddCommand;
 Cmd_Args_ptr Cmd_Args;
 Cmd_Argv_ptr Cmd_Argv;
@@ -141,6 +142,7 @@ int bg_numItems;
 // Cvars.
 cvar_t* sv_maxclients;
 cvar_t** cvar_vars;
+cvar_t** com_developer;
 
 // Both format into a buffer first and emit prefix and body in one stdio call. stdio locks per
 // call, and the demo writer thread logs off the game thread, so two calls can otherwise
@@ -196,6 +198,10 @@ char* print_cvar_latched;
 char* print_cvarlist_row;
 char* print_cvar_restart;
 
+char* print_dev_cvar_set;
+char* print_dev_cvar_initial;
+char* print_dev_client_command;
+
 static char* SearchString(module_info_t* module, const char* text) {
     char mask[64];
     size_t length = strlen(text) + 1;
@@ -210,7 +216,8 @@ static char* SearchString(module_info_t* module, const char* text) {
 _Static_assert(sizeof(STR_PRINT_ZMQ_RCON_COMMAND) < 64 && sizeof(STR_PRINT_CVAR_VALUE) < 64 &&
                    sizeof(STR_PRINT_CVAR_RANGE) < 64 && sizeof(STR_PRINT_CVAR_OPTIONS) < 64 &&
                    sizeof(STR_PRINT_CVAR_LATCHED) < 64 && sizeof(STR_PRINT_CVARLIST_ROW) < 64 &&
-                   sizeof(STR_PRINT_CVAR_RESTART) < 64,
+                   sizeof(STR_PRINT_CVAR_RESTART) < 64 && sizeof(STR_PRINT_DEV_CVAR_SET) < 64 &&
+                   sizeof(STR_PRINT_DEV_CVAR_INITIAL) < 64 && sizeof(STR_PRINT_DEV_CLIENT_COMMAND) < 64,
                "SearchString finds a text shorter than 64 bytes only");
 
 static void SearchFunctions(void) {
@@ -342,6 +349,35 @@ static void SearchFunctions(void) {
     print_cvar_latched     = SearchString(&module, STR_PRINT_CVAR_LATCHED);
     print_cvarlist_row     = SearchString(&module, STR_PRINT_CVARLIST_ROW);
     print_cvar_restart     = SearchString(&module, STR_PRINT_CVAR_RESTART);
+
+    print_dev_cvar_set       = SearchString(&module, STR_PRINT_DEV_CVAR_SET);
+    print_dev_cvar_initial   = SearchString(&module, STR_PRINT_DEV_CVAR_INITIAL);
+    print_dev_client_command = SearchString(&module, STR_PRINT_DEV_CLIENT_COMMAND);
+    Com_DPrintf              = NULL;
+    com_developer            = NULL;
+    if (Cvar_Set2 != NULL && print_dev_cvar_set != NULL && *(uint8_t*)(OFFSET_IMM_CVAR_SET2_FORMAT - 1) == 0xBF &&
+        *(uint32_t*)OFFSET_IMM_CVAR_SET2_FORMAT == (uint32_t)(pint)print_dev_cvar_set &&
+        (pint)(uint32_t)(pint)print_dev_cvar_set == (pint)print_dev_cvar_set) {
+        Com_DPrintf = (Com_DPrintf_ptr)ResolveCallTarget(OFFSET_CALL_COM_DPRINTF);
+    }
+    if (Com_DPrintf != NULL && !memcmp((void*)OFFSET_LOAD_COM_DEVELOPER, "\x48\x8b\x05", 3) &&
+        !memcmp((void*)OFFSET_READ_COM_DEVELOPER, "\x44\x8b\x40", 3) &&
+        (size_t)*(uint8_t*)(OFFSET_READ_COM_DEVELOPER + 3) == offsetof(cvar_t, integer)) {
+        pint candidate = *(int32_t*)OFFSET_RELP_COM_DEVELOPER + OFFSET_RELP_COM_DEVELOPER + 4;
+        if (InImage(candidate)) {
+            com_developer = (cvar_t**)candidate;
+        }
+    }
+    if (com_developer == NULL) {
+        DebugPrint("WARNING: Unable to resolve Com_DPrintf; the developer prints run as the engine ships.\n");
+        Com_DPrintf              = NULL;
+        print_dev_cvar_set       = NULL;
+        print_dev_cvar_initial   = NULL;
+        print_dev_client_command = NULL;
+    } else {
+        DebugPrint("Com_DPrintf: %p\n", Com_DPrintf);
+        DebugPrint("com_developer: %p\n", com_developer);
+    }
 
     // Cmd_Argc is too small to search for, so this follows a reference to it. It gets the same
     // InImage() check the globals below do.

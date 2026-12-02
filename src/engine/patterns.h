@@ -188,6 +188,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define OFFSET_CALL_ZMQ_RECVMSG   ((pint)zstr_recv + 0x37)
 #define OFFSET_CALL_ZMQ_MSG_CLOSE ((pint)zstr_recv + 0x79)
 
+#define OFFSET_IMM_CVAR_SET2_FORMAT ((pint)Cvar_Set2 + 0x1B)
+#define OFFSET_CALL_COM_DPRINTF ((pint)Cvar_Set2 + 0x24)
+#define OFFSET_LOAD_COM_DEVELOPER ((pint)Com_DPrintf + 0x86)
+#define OFFSET_READ_COM_DEVELOPER ((pint)Com_DPrintf + 0x92)
+#define OFFSET_RELP_COM_DEVELOPER ((pint)Com_DPrintf + 0x89)
+
 // VM_Call table offsets. See gameExport_t in quake_common.h for the whole ordering.
 #define RELOFFSET_VM_CALL_SHUTDOWNGAME 0x0
 #define RELOFFSET_VM_CALL_INITGAME 0x18
