@@ -43,4 +43,6 @@ void GameEvents_Frame(void);
 // g_entities are re-resolved and every client is re-seated.
 void GameEvents_Reset(void);
 
+void GameEvents_CutOff(void);
+
 #endif /* GAME_EVENTS_H */

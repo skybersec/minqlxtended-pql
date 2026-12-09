@@ -37,6 +37,7 @@ static int current_round;
 // poll; see CheckGameState. SetWarmupTime is the only writer of the g_gameState cvar and derives
 // it from this field alone: <0 PRE_GAME, 0 IN_PROGRESS, >0 COUNT_DOWN.
 static int last_warmup_time;
+static int match_live;
 
 // g_gametype, resolved lazily and dropped on map load. Only needed to number rounds: Attack &
 // Defend plays each round twice, once per side, and splits the pair number and the side across
@@ -91,6 +92,7 @@ void GameEvents_Reset(void) {
     last_intermission_queued = 0;
     round_begun_time         = 0;
     current_round            = 0;
+    match_live               = 0;
 
     // A fresh level is always PRE_GAME. Seeding 0 here, the value the match-start transition
     // moves *to*, would swallow game_start. See CheckGameState.
@@ -217,11 +219,13 @@ static void CheckGameState(void) {
     if (now > 0 && was <= 0) {
         GameCountdownDispatcher();
     } else if (now == 0 && was != 0) {
+        match_live = 1;
         GameStartDispatcher();
     } else if (now < 0 && was == 0) {
         // In progress and then back to waiting for players, with no intermission queued: a
         // forfeit, or an admin ending it. Never a map change; both My_SV_SpawnServer and
         // My_G_InitGame reset the baseline first, so no frame ever observes that crossing.
+        match_live = 0;
         GameEndDispatcher(1);
     }
 }
@@ -235,8 +239,20 @@ static void CheckIntermission(void) {
     if (queued && !was) {
         // One of two paths to game_end, the other being the abandoned match in
         // CheckGameState above. Python's `_game_ended` latches so only one fires per match.
+        match_live = 0;
         GameEndDispatcher(level->matchForfeited ? 1 : 0);
     }
+}
+
+void GameEvents_CutOff(void) {
+    int was_live = match_live;
+    match_live   = 0;
+
+    if (!was_live || !level) {
+        return;
+    }
+
+    GameEndDispatcher(1);
 }
 
 static void CheckVote(void) {

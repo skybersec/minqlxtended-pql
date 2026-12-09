@@ -112,6 +112,12 @@ void __cdecl My_Sys_SetModuleOffset(char* moduleName, void* offset) {
 // stale pointer passes the NULL checks that keep a worker thread off unmapped memory. See
 // vm_rehooking in common.h.
 void __cdecl My_G_ShutdownGame(int restart) {
+#ifndef NOPY
+    if (restart) {
+        GameEvents_CutOff();
+    }
+#endif
+
     atomic_store_explicit(&vm_rehooking, 1, memory_order_release);
 
     g_entities  = NULL;
@@ -211,6 +217,8 @@ void __cdecl My_SV_SpawnServer(char* server, qboolean killBots) {
         Cbuf_ExecuteText(EXEC_APPEND, text);
         return;
     }
+
+    GameEvents_CutOff();
 
     Reliable_Reset();   // queued output belongs to the map we are leaving
     Scoreboard_Reset(); // ...as does anything we were part-way through trimming
